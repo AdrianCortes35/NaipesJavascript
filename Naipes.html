@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="shortcut icon" href="#">
+    <meta charset="UFT-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>    
+
+    <script>
+
+        //#region Card
+        // Card object constructor
+        function Card(cardNum)
+        {
+            this.cardNum = cardNum; //(0-51)
+
+            // Determine card value based on cardNum, reseting every 13 cards
+            this.cardValue = ((cardNum+1)-(Math.floor(cardNum/13)*13));
+            if(10 < this.cardValue) 
+            {
+                this.cardValue -= this.cardValue%10;
+            }
+        }           
+
+        // Set default card dimensions
+        Card.prototype.wid = 115;
+        Card.prototype.hght = 165;
+
+        // Create card DOM element and add to body
+        Card.prototype.createCard = function(top, left, hidden)
+        {
+            this.top = top;
+            this.left = left;
+
+            // Create image element and set dimensions and position
+            this.card = document.createElement("img");
+            this.card.style.width = this.wid + "px";
+            this.card.style.height = this.hght + "px";
+            this.card.style.top = this.top + "px";
+            this.card.style.left = this.left + "px";
+            this.card.style.borderRadius = "10px";
+            this.card.classList.add("Card");
+
+            // Set source of image based on whether the card is hidden or not
+            if(hidden)
+            {
+                this.card.src="imagenes/cartas/naipe.jpg";
+            }
+            else
+            {
+                this.card.src="imagenes/cartas/"+this.cardNum+".png";
+            }
+
+            // Add image to body
+            document.body.appendChild(this.card);
+        }
+       
+        // Set card top and left to a new position
+        Card.prototype.moveCard = function(newTop, newLeft)
+        {
+            this.top = newTop;
+            this.left = newLeft;
+
+            this.card.style.top = this.top + "px";
+            this.card.style.left = this.left + "px";
+        }
+
+        // Set card properties to be compatible with memory game
+        Card.prototype.memrm = function(id)
+        {        
+            // Adds new property
+            this.selected = false;
+
+            // Pass object properties to card
+            this.card.cardNum = this.cardNum;
+            this.card.id = id;
+
+            // Add onclick function to reveal card and check for matches
+            this.card.onclick = function()
+            {
+                if(canClick)
+                {
+                    // Reveal clicked card
+                    cardClicked = finalCards[this.id];          
+                    cardClicked.card.src = "imagenes/cartas/"+cardClicked.card.cardNum+".png";
+
+                    // Firts Iteration: saves the card
+                    if(cardSelected == null)
+                    {
+                        if(cardClicked.selected == false)
+                        {
+                            cardSelected = cardClicked;
+                            sfx.playAudio(0);
+                        }
+                    }
+                    // Second Iteration: compares saved card and current clicked card
+                    else
+                    {
+                        if(cardSelected.selected == false && cardClicked.selected == false  && cardSelected != cardClicked)
+                        {
+                            sfx.playAudio(0);
+                            if(cardSelected.cardNum == cardClicked.cardNum)
+                            {
+                                cardSelected.selected = true;
+                                cardClicked.selected = true;
+                                cardSelected = undefined; 
+                                 
+                                // if it doesnt find a card that has not been selected, end the game 
+                                if(finalCards.findIndex((element) => element.selected == false) == -1)
+                                {
+                                    let gameResult = new MemrmGameResults();
+                                    gameResult.createMemGameResults(300, 790, 300, "¡HAS GANADO!");
+                                    timer.stop = true;
+                                    sfx.playAudio(5);
+
+                                    // push new info into the data json
+                                    if(timeTrial)
+                                    {
+                                        data.Memorama.push({"Timetrial": true, "Time": 59-timer.currentTime, "Win": true});
+                                    }
+                                    else
+                                    {
+                                        data.Memorama.push({"Timetrial": false, "Time": timer.currentTime-1, "Win": true});
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                canClick = false;
+                                setTimeout(function()
+                                {                        
+                                    if(cardClicked != null && cardSelected != null) // if change mode
+                                    {
+                                        cardClicked.card.src = "imagenes/cartas/naipe.jpg";
+                                        cardSelected.card.src = "imagenes/cartas/naipe.jpg";
+                                        cardSelected = undefined;
+                                        
+                                        if(0 < timer.currentTime)
+                                        {
+                                            canClick = true;
+                                        }
+                                    }
+                                }, 1000);                     
+                            }  
+                        }                
+                    } 
+                }         
+            }  
+        }     
+        //#endregion
+
+        //#region Button
+        // Button object constructor
+        function Button(active)
+        {
+            this.active = active;
+        }
+
+        // Create button DOM element and add to body
+        Button.prototype.createButton = function(top, left, text)
+        {
+            // Create a button element
+            this.button = document.createElement("input");
+            this.button.type = "button";
+            this.button.value = text;
+            this.button.style.top = top + "px";
+            this.button.style.left = left + "px";
+            
+            this.button.style.width = "120px";
+
+            // Set the disabled state of the button based on the value of active
+            this.button.disabled = !this.active;
+            
+            // Add the button element to the body of the document
+            document.body.appendChild(this.button);
+        }
+        //#endregion
+
+        //#region Bet
+        // Bet object constructor
+        function Bet(money)
+        {
+            this.money = money;
+            this.currentBet = 0;
+        }
+
+        // Create bet DOM element and add to body
+        Bet.prototype.createBet = function(top, left, wid, hght)
+        {
+            // Create a div element to hold the bet UI
+            this.bet = document.createElement("div");          
+            this.bet.style.top = top + "px";
+            this.bet.style.left = left + "px";
+            this.bet.style.width = wid + "px";
+            this.bet.style.height = hght + "px";
+            this.bet.classList.add("Bet");
+
+            // Add the bet element to the body of the document
+            document.body.appendChild(this.bet);
+
+            // Creates a placeholder for the info
+            imgBet = document.createElement("img");
+            imgBet.src = "imagenes/betFrame.png";
+            imgBet.style.top = "-45px";
+            imgBet.style.left = "-45px";
+            imgBet.style.zIndex = -1;
+            this.bet.appendChild(imgBet);
+
+            // Add a text element to display the player's money
+            betText = document.createElement("p");
+            betText.textContent = "Dinero: " + this.money; 
+            betText.style.fontSize = "30px"; 
+            this.bet.appendChild(betText);
+
+            // Add a label and input element to allow the player to place a bet
+            betRangeLabel = document.createElement("label");
+            betRangeLabel.style.top = "40px";
+            betRangeLabel.style.left = "0";
+            betRangeLabel.textContent = "Apuesta: ";
+            this.bet.appendChild(betRangeLabel);
+
+            betRange = document.createElement("input");
+            betRange.style.top = "40px";
+            betRange.style.left = "75px";
+            betRange.type = "number";
+            betRange.min = "0";
+            betRange.max = this.money;
+            betRange.value = 0;
+
+            // Add an event listener to update the current bet when the input value changes
+            betRange.addEventListener("change", () =>
+            {
+                sfx.playAudio(2);
+                // In case of a manual input outside the range, correct it inside the valid range
+                if(betRange.value < betRange.min)
+                {
+                    betRange.value = betRange.min;
+                }
+
+                if(-(-betRange.max) < betRange.value) // -(-) forces it to treat it as a number
+                {
+                    betRange.value = betRange.max;
+                }
+                this.currentBet = parseInt(betRange.value);
+            });
+
+            this.bet.appendChild(betRange);
+
+            // Add a button element to start the game
+            startGameButton = document.createElement("input");
+            startGameButton.style.top = "70px";
+            startGameButton.style.left = "0px";
+            startGameButton.type = "button";
+            startGameButton.value = "Empezar";   
+
+            // Add an event listener to start the game when the button is clicked
+            startGameButton.addEventListener("click", () =>
+            {
+                sfx.playAudio(2);
+
+                this.betMoney(this.currentBet, false);
+                plyBets.push(this.currentBet)
+                betRange.disabled = true;
+                startGameButton.disabled = true;
+
+                StartGameBlackjack();
+            });
+            this.bet.appendChild(startGameButton);
+        }     
+
+        // Deduct the bet from the player's money and update the UI
+        Bet.prototype.betMoney = function(bettedMoney, bIncreaseBet)
+        {       
+            this.money -= this.currentBet;
+            // If bIncreaseBet is true, increase the current bet by bettedMoney (this would be false at the start of each game and true in the case the player doubles down)
+            if(bIncreaseBet)
+            {
+                this.currentBet += bettedMoney;
+            }
+            this.updateUI();
+        }
+
+        // Update the text element to display the player's money
+        Bet.prototype.updateUI = function()
+        {
+            betText.textContent = "Dinero: " + this.money; 
+            betRange.value = this.currentBet;
+        }
+        //#endregion
+
+        //#region Score
+        // Score object constructor
+        function Score(player)
+        {
+            this.player = player;
+            this.points = 0;
+        }
+
+        // Create Score DOM element and add to body
+        Score.prototype.createScore = function(reference)
+        {
+            this.scoreDiv = document.createElement("div"); 
+            document.body.appendChild(this.scoreDiv);  
+            this.scoreDiv.classList.add("Score");
+
+            this.frame = document.createElement("img"); 
+            this.scoreDiv.appendChild(this.frame);   
+            
+            // if the score is meant for the player also adds bet info      
+            if(this.player)
+            {
+                this.frame.src = "imagenes/plyScoreFrame.png";
+                this.frame.style.top = parseInt(reference.style.top)+190 + "px";
+                this.frame.style.left = parseInt(reference.style.left) + "px";
+
+                this.bet = document.createElement("p"); 
+                this.bet.style.fontWeight = "bold";    
+                this.bet.style.fontSize = "18px";
+                this.bet.style.color = "white";
+                this.bet.style.top =  parseInt(this.frame.style.top)+25 + "px";
+                this.bet.style.left = parseInt(this.frame.style.left)+82 + "px";
+                this.bet.textContent = plyBets[plyBets.length-1] + "$";
+
+                this.scoreDiv.appendChild(this.bet);
+            }
+            else
+            {
+                this.frame.src = "imagenes/dlrScoreFrame.png";
+                this.frame.style.top = parseInt(reference.style.top)+60 + "px";
+                this.frame.style.left = parseInt(reference.style.left)+120 + "px";
+            }
+
+            this.score = document.createElement("p");      
+            this.score.style.fontWeight = "bold";    
+            this.score.style.fontSize = "30px";
+            this.score.style.color = "white";
+            this.score.style.top =  parseInt(this.frame.style.top)+10 + "px";
+            this.score.style.left = parseInt(this.frame.style.left)+10 + "px";
+            this.score.textContent = this.points;
+
+            this.scoreDiv.appendChild(this.score);
+        }
+
+        // Updates the score when a card is drawn or the game ends
+        Score.prototype.updateScore = function(newValue)
+        {
+            this.points = newValue;
+
+            // if it updates the dealer points, hides the information about the hidden card
+            if(this.player || (!this.player && gameEnded))
+            {
+                if(((this.player && altPlayerValue[curPlyHnd]) || (!this.player && altDealerValue)) && this.points+10 <= 21)
+                {
+                    this.score.textContent = this.points + "/" + (this.points+10);
+                }
+                else
+                {
+                    this.score.textContent = this.points;
+                }
+            }
+            else
+            {
+                let ace = false;
+                if(altDealerValue)
+                {
+                    for(let iCont = 1; iCont < dealerHand.length; iCont++)  // makes sure the ace is not on the hidden card, so it doesnt give away a posible ace in the hidden card
+                    {
+                        if(dealerHand[iCont].cardValue == 1)
+                        {
+                            ace = true;
+                        }
+                    }
+                }
+                
+                if(altDealerValue && this.points+10 <= 21 && ace) 
+                {
+                    this.score.textContent = (this.points-dealerHand[0].cardValue) + "/" + ((this.points+10)-dealerHand[0].cardValue);
+                }
+                else
+                {
+                    this.score.textContent = this.points-dealerHand[0].cardValue;
+                }
+            }
+        }
+
+        // Updates the UI of the bvet. Only used for DoubleDown
+        Score.prototype.updateBet = function(pos, newBet)
+        {  
+            plyBets[pos] = newBet;
+            this.bet.textContent = plyBets[pos] + "$"
+        }
+        //#endregion
+
+        //#region Busted
+        // Busted object constructor
+        function Busted()
+        {
+        }
+
+        // Create Busted DOM element and add to body
+        Busted.prototype.createBusted = function(left, top)
+        {
+            this.busted = document.createElement("img");          
+            this.busted.style.top = top;
+            this.busted.style.left = left;
+            this.busted.style.width = "10em";
+            this.busted.style.rotate = (Math.floor(Math.random() * 31) - 15) + "deg";
+            this.busted.src = "imagenes/busted.png";
+
+            this.busted.classList.add("Busted");
+
+            document.body.appendChild(this.busted);
+        }
+        //#endregion
+
+        //#region SelectGame
+        // SelectGame onject constructor
+        function SelectGame(rotationSpeed, verSize, hrztlSize)
+        {
+            this.rotationSpeed = rotationSpeed; // inverse proportion
+
+            this.verSize = verSize;
+            this.hrztlSize = hrztlSize;
+        }
+
+        SelectGame.prototype.canSelect = true; // boolean to stop selection buttons funcionality
+        SelectGame.prototype.games = [];
+        SelectGame.prototype.selectedGame = 0;
+
+        // Create SelectGame DOM element and add to body
+        SelectGame.prototype.createSelection = function(top, left, size, playButtonInfo, arrowSize, imgSelector)
+        {
+            this.top = top;
+            this.left = left;
+            this.size = size;
+
+            this.div = document.createElement("div");
+            document.body.appendChild(this.div);
+
+            // Creates three elemets. One for each game
+            for(let iCont = 0; iCont < 3; iCont++)
+            {
+                // Creates DOM element that represent the game
+                let selection = document.createElement("img");          
+                selection.style.borderRadius = "20px"
+                selection.src = imgSelector[iCont];
+                selection.position = iCont;
+
+                // Math.PI/2 == midle point / 2*Math.PI = full circunference
+                // place each element in a third or a circle
+                let x = Math.PI/2 + (selection.position * 2*Math.PI/3); // midle + x*third of circunference
+                selection.style.left = Math.cos(x)*this.hrztlSize + this.left + "px";
+                selection.style.top = Math.sin(x)*this.verSize + this.top + "px";
+
+                // makes it so the higher the element goes, the smaller it becomes. With always 80% of its size and 20% variable 
+                let minTop = Math.sin(Math.PI)*this.verSize + this.top;
+                let maxTop = Math.sin(Math.PI/2)*this.verSize + this.top;
+                let actualSize = this.size * .8 + this.size*((parseInt(selection.style.top)-minTop) / (maxTop-minTop))*.2 + "px";
+                selection.style.width = actualSize;
+                selection.style.height = actualSize;
+
+                // same for opacity
+                selection.style.opacity = .7 + ((parseInt(selection.style.top)-minTop) / (maxTop-minTop))*.3;
+
+                this.div.appendChild(selection);
+
+                this.games.push(selection);
+            }
+
+            // Creates a Play Button that initializes the selected game and hides the selection menu
+            this.playButton = document.createElement("img");
+            this.playButton.style.width = playButtonInfo[0] + "px";
+            this.playButton.style.height = playButtonInfo[1] + "px";
+            this.playButton.style.top = parseInt(this.games[0].style.top) + playButtonInfo[2] + "px"; + "px";
+            this.playButton.style.left = parseInt(this.games[0].style.left) - (parseInt(this.playButton.style.width) - parseInt(this.games[0].style.width))/2 + "px"; //centers play button
+
+            this.playButton.style.borderRadius = "20px"
+            this.playButton.src = "imagenes/playButton.png";
+            this.div.appendChild(this.playButton);
+
+            this.playButton.addEventListener("click", () =>
+            {
+                if(this.canSelect)
+                {
+                    switch(this.games.findIndex((element) => element.position == 0))  // finds first element of the array where condition is true. This looks in what position of the array is the position to play(0)
+                    {
+                        case 0:
+                            Memorama();
+                            break;
+                        
+                        case 1:
+                            Blackjack();
+                            break;
+                            
+                        case 2:
+                            let stats = new StatsMenu();
+                            stats.createStatsMenu(150, 700, 500, 700);
+                            let goBackArrow = new GoBackArrow();
+                            goBackArrow.createArrow(3);
+                            break;
+                    }
+
+                    this.fade(true, playButtonInfo[3]);
+                    sfx.playAudio(1);
+                }
+            });
+
+
+            // Creates Arrows elements to move throught the games when clicked
+            let arrowSeparation = 20;
+
+            this.rghtArrow = document.createElement("img");
+            this.rghtArrow.style.width = arrowSize + "px";
+            this.rghtArrow.style.height = arrowSize + "px";
+            this.rghtArrow.style.top = this.top + "px"; 
+            this.rghtArrow.style.left = this.left+this.hrztlSize+size+arrowSeparation + "px";
+            this.rghtArrow.style.transform = "scaleX(-1)";
+            this.rghtArrow.src = "imagenes/arrow.png";
+            this.div.appendChild(this.rghtArrow);
+
+            this.rghtArrow.addEventListener("click", () =>
+            {
+                if(this.canSelect)
+                {
+                    for(let iCont = 0; iCont < imgSelector.length; iCont++)
+                    {
+                        this.move(true, iCont);
+                    }
+                    this.canSelect = false;
+                }
+            });
+
+
+            this.lftArrow = document.createElement("img");
+            this.lftArrow.style.width = "100px";
+            this.lftArrow.style.height = "100px";
+            this.lftArrow.style.top = this.top + "px"; 
+            this.lftArrow.style.left = this.left-this.hrztlSize-arrowSize-arrowSeparation + "px";
+            this.lftArrow.src = "imagenes/arrow.png";
+            this.div.appendChild(this.lftArrow);
+
+            this.lftArrow.addEventListener("click", () =>
+            {
+                if(this.canSelect)
+                {
+                    for(let iCont = 0; iCont < imgSelector.length; iCont++)
+                    {
+                        this.move(false, iCont);
+                    }
+                    this.canSelect = false;
+                }
+            });
+        }
+
+        // Move the elements a third of a circle at a time
+        SelectGame.prototype.move = function(clockwise, pos)
+        {
+            // x & y are the same, separated for clearer vision
+            let x = Math.PI/2 + (this.games[pos].position * 2*Math.PI/3);  // Math.PI/2 == midle point / 2*Math.PI = full circunference
+            let y = Math.PI/2 + (this.games[pos].position * 2*Math.PI/3);  // midle + x*third of circunference        
+
+            let auxSelect = this;
+            let stopValue;
+            if(clockwise)
+            {
+                stopValue = x + 2*Math.PI/3    // initial value + third of circunference
+            }
+            else
+            {
+                stopValue = x - 2*Math.PI/3    // initial value - third of circunference
+            }
+
+
+            let minTop = Math.sin(Math.PI)*auxSelect.verSize + auxSelect.top;
+            let maxTop = Math.sin(Math.PI/2)*auxSelect.verSize + auxSelect.top;
+            let moveInterval = setInterval(function() 
+            {
+                // stops interval and change position variable
+                if((clockwise && stopValue <= x) || (!clockwise && x <= stopValue))
+                {
+                    x = stopValue;
+                    y = stopValue;
+
+                    if(clockwise)
+                    {
+                        if(3 <= ++auxSelect.games[pos].position)
+                        {
+                            auxSelect.games[pos].position = 0;
+                        }
+                    }
+                    else
+                    {
+                        if(--auxSelect.games[pos].position < 0)
+                        {
+                            auxSelect.games[pos].position = 2;
+                        }
+                    }
+
+                    clearInterval(moveInterval);
+                    auxSelect.canSelect = true;
+                }
+                
+                // corrects position
+                auxSelect.changePosition(auxSelect.games[pos], Math.cos(x)*auxSelect.hrztlSize + auxSelect.left, Math.sin(y)*auxSelect.verSize + auxSelect.top);
+                
+                // revalue next position
+                if(clockwise)
+                {
+                    x += Math.PI/(auxSelect.rotationSpeed);
+                    y += Math.PI/(auxSelect.rotationSpeed);
+                }
+                else
+                {
+                    x -= Math.PI/(auxSelect.rotationSpeed);
+                    y -= Math.PI/(auxSelect.rotationSpeed);
+                }
+
+                // x% of (maxTop-minTop) = game.top-minTop
+                // x = (game.top-minTop) / (maxTop-minTop)
+                // makes it so the higher the element goes, the smaller it becomes. With always 80% of its size and 20% variable 
+                auxSelect.games[pos].style.width = auxSelect.size * .8 + auxSelect.size*((parseInt(auxSelect.games[pos].style.top)-minTop) / (maxTop-minTop))*.2 + "px";
+                auxSelect.games[pos].style.height = auxSelect.size * .8 + auxSelect.size*((parseInt(auxSelect.games[pos].style.top)-minTop) / (maxTop-minTop))*.2 + "px";
+                
+                //same for opacity (70% / 30%)
+                auxSelect.games[pos].style.opacity = 1*.7 + (1*(parseInt(auxSelect.games[pos].style.top)-minTop) / (maxTop-minTop))*.3;
+            }, 1000/60);
+        }
+        
+        // Changes position of the selected game
+        SelectGame.prototype.changePosition = function(game, newLeft, newTop)
+        {
+            game.style.left = newLeft + "px";
+            game.style.top = newTop + "px";
+        }
+      
+        // Once a game its selected progressively fades away
+        SelectGame.prototype.fade = function(fade, fadeSpeed)
+        {
+            // Sets current opacity if its fading in or out
+            if(fade)
+            {
+                this.canSelect = false;
+                this.div.style.opacity = 1;
+            }
+            else
+            {
+                this.canSelect = true;
+                this.div.style.opacity = 0;
+            }
+
+            // Progressively changes opacity
+            let auxDiv = this.div;
+            let fadeInterval = setInterval(function()
+            {
+                if(fade)
+                {
+                    auxDiv.style.opacity = auxDiv.style.opacity-0.01;
+                }
+                else
+                {
+                    auxDiv.style.opacity = auxDiv.style.opacity-(-0.01);  // with "-" symbol it assumes its a mathematical op and not a concatenation   
+                }          
+
+                if((fade && auxDiv.style.opacity <= 0) || (!fade && 1 <= auxDiv.style.opacity))
+                {
+                    clearInterval(fadeInterval);
+                }
+            }, 1000/fadeSpeed);
+        }
+        //#endregion
+
+        //#region MemormaGrid
+        function MemoramaGrid()
+        {         
+        }
+
+        // Create MemoramaGrid DOM element and add to body
+        MemoramaGrid.prototype.createGrid = function(top, left, wid)
+        {
+            this.grid = document.createElement("img");
+            this.grid.src = "imagenes/gridMemorama.png";
+
+            this.grid.style.left = left + "px";
+            this.grid.style.top = top + "px";
+            this.grid.style.width = wid + "px";
+
+            this.grid.classList.add("Grid");
+            document.body.appendChild(this.grid);
+        }
+        //#endregion
+
+        //#region Timer
+        function Timer(time, down)
+        {         
+            this.maxTime = time
+            this.down = down;
+
+            if(this.down)
+            {
+                this.currentTime = this.maxTime;
+            }
+            else
+            {
+                this.currentTime = 0;
+            }
+        }
+
+        Timer.prototype.stop = false;
+
+        // Create MemoramaGrid DOM element and add to body
+        Timer.prototype.createTimer = function(top, left, wid)
+        {
+            this.timer = document.createElement("div");
+
+            this.timer.style.left = left + "px";
+            this.timer.style.top = top + "px";
+            this.timer.style.width = wid + "px";
+          
+            this.imgTimer = document.createElement("img");
+            this.imgTimer.src = "imagenes/plyScoreFrame.png";
+            this.timer.appendChild(this.imgTimer);
+
+            this.seconds = document.createElement("p");
+            this.seconds.style.left = "20px";
+            this.seconds.style.top = "7px";
+            this.seconds.style.fontSize = "35px";
+            this.timer.appendChild(this.seconds);
+
+            this.changeTime();
+            
+            let timerObject = this;
+            this.timerInterval = setInterval(function()
+            {
+                timerObject.changeTime();
+            }, 1000); 
+
+            this.chronoButton = document.createElement("img");
+            this.chronoButton.src = "imagenes/chronometerOn.png";
+            if(this.down)
+            {
+                this.chronoButton.src = "imagenes/chronometerOn.png";
+            }
+            else
+            {
+                this.chronoButton.src = "imagenes/chronometerOff.png";
+            }
+            this.chronoButton.style.left = "-60px";
+            this.chronoButton.style.top = "7px";
+            this.chronoButton.style.width = wid/3.5 + "px";
+            this.chronoButton.addEventListener("click", () =>
+            {
+                this.down = !this.down;
+                timeTrial = this.down;
+                clearInterval(this.timerInterval);
+
+                ResetMemorama();
+            });
+            this.timer.appendChild(this.chronoButton);
+
+            this.timer.classList.add("Timer");
+            document.body.appendChild(this.timer);
+        }
+
+        Timer.prototype.changeTime = function()
+        {
+            let newTime = convertToMin(this.currentTime);
+
+            if(!this.stop)
+            {
+                if(this.down)
+                {
+                    this.currentTime--;
+                    
+                    // Resets clock sounds (since every sound sounds louder it ends up building over games)
+                    if(this.currentTime == 10)
+                    {
+                        if(sfx.on)
+                        {
+                            sfx.clockTikAudio.volume = .01;
+                            sfx.clockTakAudio.volume = .01;
+                        }
+                    }
+                    if(this.currentTime < 10)
+                    {
+                        if(this.currentTime % 2 == 0)
+                        {
+                            sfx.playAudio(3);
+                            if(sfx.on)
+                            {
+                                sfx.clockTikAudio.volume = sfx.clockTikAudio.volume + .01;
+                            }
+                        }
+                        else
+                        {
+                            sfx.playAudio(4);
+                            if(sfx.on)
+                            {
+                                sfx.clockTakAudio.volume = sfx.clockTikAudio.volume + .01;
+                            }
+                        }
+                    }
+                    if(this.currentTime < 0)
+                    {
+                        clearInterval(this.timerInterval);
+                        let gameResult = new MemrmGameResults();
+                        gameResult.createMemGameResults(300, 790, 300, "¡HAS PERDIDO!")
+                        canClick = false;
+
+                        data.Memorama.push({"Timetrial": true, "Time": 59-this.currentTime, "Win": false});
+                    }
+                }
+                else
+                {
+                    this.currentTime++;
+                }
+                this.seconds.textContent = newTime;
+            }
+            else
+            {
+                clearInterval(this.timerInterval);
+            }         
+        }
+        //#endregion
+
+        //#region GoBackArrow
+        function GoBackArrow()
+        {         
+        }
+
+        // Create GoBackArrow DOM element and add to body
+        GoBackArrow.prototype.createArrow = function(startingScreen)
+        {
+            this.goBackArrow = document.createElement("img");
+            this.goBackArrow.src = "imagenes/goBackArrow.png";
+            this.goBackArrow.style.top = "20px";
+            this.goBackArrow.style.left = "20px";
+            this.goBackArrow.classList.add("GoBackArrow");
+
+            document.body.appendChild(this.goBackArrow);
+
+            this.goBackArrow.addEventListener("click", () =>
+            {
+                sfx.playAudio(1);
+
+                switch(startingScreen) // depending from the screen the arrow is clicked resets or removes specifics things
+                {
+                    case 1: // Memorama
+                        let grid = document.getElementsByClassName("Grid");
+                        grid[0].parentElement.removeChild(grid[0]);
+
+
+                        timer.stop = true;
+                        timer.timer.parentElement.removeChild(timer.timer);
+
+                        break;
+
+                    case 2: // Blackjack
+                        wentBack = true;
+
+                        let propDeck = document.getElementsByClassName("PropDeck");
+                        for (let iCont = propDeck.length-1; 0 <= iCont; iCont--)
+                        {     
+                            propDeck[iCont].parentElement.removeChild(propDeck[iCont]);
+                        }
+
+                        let scores = document.getElementsByClassName("Score");
+                        for (let iCont = scores.length-1; 0 <= iCont; iCont--)
+                        {     
+                            scores[iCont].parentElement.removeChild(scores[iCont]);
+                        }
+
+                        let bet = document.getElementsByClassName("Bet");
+                        bet[0].parentElement.removeChild(bet[0]);
+
+                        let buttons = document.getElementsByTagName("input");
+                        for (let iCont = buttons.length-1; 0 <= iCont; iCont--)
+                        {     
+                            buttons[iCont].parentElement.removeChild(buttons[iCont]);
+                        }
+                      
+                        let busted = document.getElementsByClassName("Busted");
+                        for (let iCont = busted.length-1; 0 <= iCont; iCont--)
+                        {     
+                            busted[iCont].parentElement.removeChild(busted[iCont]);
+                        }
+
+                        let frames = document.getElementsByClassName("CardFrame");
+                        for (let iCont = frames.length-1; 0 <= iCont; iCont--)
+                        {     
+                            frames[iCont].parentElement.removeChild(frames[iCont]);
+                        }
+
+                        break;
+
+                    case 3: // Stats
+                        
+                        let statsMenu = document.getElementsByClassName("StatsMenu");                      
+                        statsMenu[0].parentElement.removeChild(statsMenu[0]);
+                        break;
+                }
+
+                // removes all cards
+                let cards = document.getElementsByClassName("Card");
+                for (let iCont = cards.length-1; 0 <= iCont; iCont--)
+                {     
+                    cards[iCont].parentElement.removeChild(cards[iCont]);
+                }
+
+                let results = document.getElementsByClassName("Result");
+                for (let iCont = results.length-1; 0 <= iCont; iCont--)
+                {
+                    results[0].parentElement.removeChild(results[0]);
+                }
+
+                this.goBackArrow.parentElement.removeChild(this.goBackArrow);
+                gameSelector.fade(false, 750);
+
+                document.body.style.backgroundImage = "url('imagenes/background/background.jpg')";
+            });
+        }
+        //#endregion
+
+        //#region BlajackGameResults
+        function BlajackGameResults()
+        {         
+        }
+ 
+        // Create BlajackGameResults DOM element and add to body
+        BlajackGameResults.prototype.createBlkGameResults = function(top, left, wid, result)
+        {
+            let gameResult = document.createElement("img");
+            gameResult.style.top = top + "px";
+            gameResult.style.left = left + "px";
+            gameResult.style.width = wid + "px";         
+            gameResult.classList.add("Result");
+
+
+            let final
+
+            // Creates different image depending on the result
+            switch(result)
+            {
+                //lose
+                case 0:
+                    gameResult.src = "imagenes/results/resultLose.png";
+                    break;
+
+                //draw
+                case 1:
+                    gameResult.src = "imagenes/results/resultDraw.png";                    
+                    break;
+                    
+                //win
+                case 2:
+                    gameResult.src = "imagenes/results/resultWin.png";
+                    break;
+                   
+                //blackjack
+                case 3:
+                    gameResult.src = "imagenes/results/resultBlackjack.png";
+                    break;
+            }
+
+            document.body.appendChild(gameResult);
+        }
+        //#endregion
+
+        //#region MemrmGameResults
+        function MemrmGameResults()
+        {         
+        }
+ 
+        // Create MemrmGameResults DOM element and add to body
+        MemrmGameResults.prototype.createMemGameResults = function(top, left, size, text)
+        {
+            let gameResult = document.createElement("div");
+            gameResult.style.top = top + "px";
+            gameResult.style.left = left + "px";
+            gameResult.style.width = size + "px";
+            gameResult.style.height = size/2 + "px";
+            gameResult.style.border = "10px solid black";
+            gameResult.style.borderRadius = "20px";
+            gameResult.style.backgroundColor = "#705E90";
+            gameResult.classList.add("Result");
+
+            document.body.appendChild(gameResult);
+
+            let resultText = document.createElement("p");
+            resultText.textContent = text;
+            resultText.style.fontSize = "30px";
+            resultText.style.top = "15px";
+            resultText.style.left = "45px";
+            gameResult.appendChild(resultText);
+
+            let playAgainButton = document.createElement("p");
+            playAgainButton.textContent = "Jugar otra vez";
+            playAgainButton.style.backgroundColor = "#4d3b6d";
+            playAgainButton.style.fontSize = "30px";
+            playAgainButton.style.padding = "5px";
+            playAgainButton.style.top = "70px";
+            playAgainButton.style.left = "65px";
+            playAgainButton.style.border = "3px solid black";
+            playAgainButton.style.borderRadius = "15px";
+            gameResult.appendChild(playAgainButton);
+
+            playAgainButton.onclick = function()
+            {
+                sfx.playAudio(1);
+
+                ResetMemorama();
+            }
+        }
+        //#endregion
+
+        //#region Audio
+        function Audio(music)
+        {       
+            this.music = music;            
+        }
+ 
+        Audio.prototype.on = false;
+
+        // Create Audio DOM element and add to body
+        Audio.prototype.createAudio = function(top, left, size)
+        {
+            let audioButton = document.createElement("img");
+            if(this.music)
+            {
+                audioButton.src = "imagenes/audio/musicButtonOff.png";
+
+                this.music = document.createElement("audio");
+                this.music.volume = 0.03;
+                this.music.loop = true;
+                this.music.src = "audio/music.mp3";
+            }
+            else
+            {
+                audioButton.src = "imagenes/audio/sfxButtonOff.png";
+
+                this.drawCardAudio = document.createElement("audio");
+                this.drawCardAudio.src = "audio/drawCardSound.mp3";
+                this.drawCardAudio.volume = 0;
+    
+                this.buttonPressAudio = document.createElement("audio");
+                this.buttonPressAudio.src = "audio/buttonPressSound.mp3";
+                this.buttonPressAudio.volume = 0;
+
+                this.tickAudio = document.createElement("audio");
+                this.tickAudio.src = "audio/tickSound.mp3";
+                this.tickAudio.volume = 0;
+
+                this.clockTikAudio = document.createElement("audio");
+                this.clockTikAudio.src = "audio/clockTik.mp3";
+                this.clockTikAudio.volume = 0;
+
+                this.clockTakAudio = document.createElement("audio");
+                this.clockTakAudio.src = "audio/clockTak.mp3";
+                this.clockTakAudio.volume = 0;
+
+                this.winAudio = document.createElement("audio");
+                this.winAudio.src = "audio/winSound.mp3";
+                this.winAudio.volume = 0;
+            }
+            audioButton.style.top = top + "px";
+            audioButton.style.left = left + "px";
+            audioButton.style.width = size + "px";
+            document.body.appendChild(audioButton);
+
+            audioButton.addEventListener("click", () =>
+            {
+                if(this.music)
+                {
+                    if(!this.on)
+                    {
+                        audioButton.src = "imagenes/audio/musicButtonOn.png";
+                        this.music.play();
+                    }
+                    else
+                    {
+                        audioButton.src = "imagenes/audio/musicButtonOff.png";
+                        this.music.pause();
+                    }
+                }
+                else
+                {
+                    if(!this.on)
+                    {
+                        audioButton.src = "imagenes/audio/sfxButtonOn.png";
+                        this.drawCardAudio.volume = 0.5;
+                        this.buttonPressAudio.volume = 0.015;
+                        this.tickAudio.volume = 0.015;
+                        this.clockTikAudio.volume = .01;
+                        this.clockTakAudio.volume = .01;
+                        this.winAudio.volume = .1;
+                    }
+                    else
+                    {
+                        audioButton.src = "imagenes/audio/sfxButtonOff.png";
+                        this.drawCardAudio.volume = 0;
+                        this.buttonPressAudio.volume = 0;
+                        this.tickAudio.volume = 0;
+                        this.clockTikAudio.volume = 0;
+                        this.clockTakAudio.volume = 0;
+                        this.winAudio.volume = 0;
+                    }  
+                }
+                this.on = !this.on;
+            });
+        }
+
+        Audio.prototype.playAudio = function(audioNum)
+        {
+            switch(audioNum)
+            {
+                case 0:
+                    this.drawCardAudio.currentTime = 0;
+                    this.drawCardAudio.play();
+                    break;
+
+                case 1:
+                    this.buttonPressAudio.currentTime = 0;
+                    this.buttonPressAudio.play();
+                    break;
+
+                case 2:
+                    this.tickAudio.currentTime = 0;
+                    this.tickAudio.play();
+                    break;
+
+                case 3:
+                    this.clockTikAudio.currentTime = 0;
+                    this.clockTikAudio.play();
+                    break;
+
+                case 4:
+                    this.clockTakAudio.currentTime = 0;
+                    this.clockTakAudio.play();
+                    break;
+
+                case 5:
+                    this.winAudio.currentTime = 0;
+                    this.winAudio.play();
+                    break;
+            }
+        }
+        
+        //#endregion
+
+        //#region StatsMenu
+        function StatsMenu()
+        {                
+        }
+
+        // Create StatsMenu DOM element and add to body
+        StatsMenu.prototype.createStatsMenu = function(top, left, wid, hgt)
+        {
+            this.top = top;
+            this.left = left;
+            this.wid = wid;
+            this.hgt = hgt;
+
+            // Create stats container element
+            let stats = document.createElement("div");
+            stats.style.top = this.top + "px";
+            stats.style.left = this.left + "px";
+            stats.style.width = this.wid + "px";
+            stats.style.height = this.hgt + "px";
+            stats.style.border = "10px solid black";
+            stats.style.borderRadius = "20px";
+            stats.style.backgroundColor = "#705E90";
+            stats.classList.add("StatsMenu");
+
+            document.body.appendChild(stats);   
+
+            // Create Memorama button
+            let memStatButton = document.createElement("div");
+            memStatButton.style.width = wid/2 + "px";
+            memStatButton.style.height = "50px";
+            memStatButton.style.borderTopLeftRadius = "10px";
+            stats.appendChild(memStatButton);
+
+            let memStatTitle = document.createElement("p");
+            memStatTitle.textContent = "Memorama";
+            memStatTitle.style.fontSize = "30px";
+            memStatTitle.style.left = "60px";
+            memStatTitle.style.top = "5px";
+            memStatButton.appendChild(memStatTitle);   
+
+            // Create Blackjack button
+            let bkStatButton = document.createElement("div");
+            bkStatButton.style.width = wid/2 + "px";
+            bkStatButton.style.height = "50px";
+            bkStatButton.style.borderTopRightRadius = "10px";
+            bkStatButton.style.right = "0px";
+            bkStatButton.style.backgroundColor = "#3c324d";
+            stats.appendChild(bkStatButton);
+
+            let bkStatTitle = document.createElement("p");
+            bkStatTitle.textContent = "Blackjack";
+            bkStatTitle.style.fontSize = "30px";
+            bkStatTitle.style.left = "70px";
+            bkStatTitle.style.top = "5px";
+            bkStatButton.appendChild(bkStatTitle);
+
+            //#region FileDownload
+            // Create manual download button, since its not possible to auomatically save new stats
+            let downloadButton = document.createElement("a");
+            downloadButton.style.top = "580px";
+            downloadButton.style.left = "25px";
+            downloadButton.style.width = "200px";
+            downloadButton.style.height = "70px";
+            downloadButton.style.border = "3px solid black";
+            downloadButton.style.borderRadius = "10px";
+            downloadButton.style.backgroundColor = "#3c324d";
+            stats.appendChild(downloadButton);
+
+            let downloadText = document.createElement("p");
+            downloadText.textContent = "Descargar datos";
+            downloadText.style.fontSize = "25px";
+            downloadText.style.left = "20px";
+            downloadText.style.top = "20px";
+            downloadButton.appendChild(downloadText);
+
+            downloadButton.onclick = function()
+            {
+                // Handle download button click event
+                let jsonData = JSON.stringify(data);                            // Convert data object to JSON string
+                let blob = new Blob([jsonData], { type: "application/json" });  // Create a Blob object from the JSON data
+                let downloadLink = document.createElement("a");                 // Create a download link element
+                downloadLink.href = URL.createObjectURL(blob);                  // Set the download link's URL to the blob object
+                downloadLink.download = "Naipesdata.json";                      // Set the download filename
+                document.body.appendChild(downloadLink);                        // Append the download link to the document body
+                downloadLink.click();                                           // Programmatically click the download link
+                URL.revokeObjectURL(downloadLink.href);                         // Revoke the URL object to release browser memory
+            }
+            //#endregion
+
+            //#region FileUpload
+            // Create manual download button, since its not possible to auomatically save new stats
+            let uploadButton = document.createElement("div"); 
+            uploadButton.style.top = "580px";
+            uploadButton.style.left = "275px";
+            uploadButton.style.width = "200px";
+            uploadButton.style.height = "70px";
+            uploadButton.style.border = "3px solid black";
+            uploadButton.style.borderRadius = "10px";
+            uploadButton.style.backgroundColor = "#3c324d";
+            stats.appendChild(uploadButton);
+            
+            let uploadText = document.createElement("p");
+            uploadText.textContent = "Subir datos";
+            uploadText.style.fontSize = "25px";
+            uploadText.style.left = "40px";
+            uploadText.style.top = "20px";
+            uploadButton.appendChild(uploadText);
+            
+            let statsMenu = this;
+            uploadButton.onclick = function()
+            {
+                let upload = document.createElement("input");
+                upload.type = "file";
+                upload.click();
+ 
+                upload.addEventListener("change", function() 
+                {
+                    let reader = new FileReader();
+                    reader.readAsText(upload.files[0]); // Triggers the onload event when the file reading is complete
+ 
+                    reader.onload = function(event) 
+                    {
+                        let fileContent = event.target.result;
+ 
+                        try 
+                        {
+                            // Checks if the json structure is valid
+                            let jsonObject = JSON.parse(fileContent);                         
+                            for(let memObj of jsonObject.Memorama)
+                            {
+                                if(typeof memObj.Timetrial !== "boolean" ||
+                                    typeof memObj.Time !== "number" ||
+                                    typeof memObj.Win !== "boolean")
+                                {
+                                    throw new Error("Invalid property type");
+                                }
+                            }
+                            for(let bkObj of jsonObject.Blackjack)
+                            {
+                                if(typeof bkObj.Result !== "string" ||
+                                    typeof bkObj.FinalHand !== "number" ||
+                                    typeof bkObj.Blackjack !== "boolean" || 
+                                    typeof bkObj.WonMoney !== "number")
+                                {
+                                    throw new Error("Invalid property type");
+                                }
+                            }
+ 
+                            // If there is no error overwrites data
+                            data = jsonObject;
+ 
+                            // Reset stats menu
+                            stats.parentElement.removeChild(stats);
+                            statsMenu.createStatsMenu(statsMenu.top, statsMenu.left, statsMenu.wid, statsMenu.hgt);
+                            
+                        } 
+                        catch (error) 
+                        {
+                            console.error("Invalid JSON format:", error);
+                            uploadText.textContent = "Archivo no válido, prueba otro";
+                            uploadText.style.left = "5px";
+                            uploadText.style.top = "10px";
+ 
+                            setTimeout(function()
+                            {
+                                uploadText.textContent = "Subir datos";
+                                uploadText.style.left = "40px";
+                                uploadText.style.top = "20px";
+                            }, 1500);
+                        }
+                    };
+                });
+            }
+            //#endregion
+ 
+ 
+            // Initialize variables for Memorama statistics
+            let memNumGamesNormal = 0;
+            let memAverageTimeNormal = 0;
+            let memTotalTimeNormal = 0;
+            let memBestTimeNormal = Number.MAX_SAFE_INTEGER;
+
+            let memNumGamesTrial = 0;
+            let memAverageTimeTrial = 0;
+            let memTotalTimeTrial = 0;
+            let memBestTimeTrial = 0;
+            let memWinsTrial = 0;
+            let memLosesTrial = 0;
+
+            // Calculate Memorama statistics based on game data
+            for(let memGame of data.Memorama)
+            {
+                // For normal mode games       
+                if(!memGame.Timetrial)
+                {
+                    memNumGamesNormal++;
+                    memTotalTimeNormal += memGame.Time; 
+                    memAverageTimeNormal = (memTotalTimeNormal / memNumGamesNormal).toFixed(2);
+
+                    if(memGame.Time < memBestTimeNormal)
+                    {
+                        memBestTimeNormal = memGame.Time;
+                    }
+                }
+                // For time trial mode games
+                else
+                {
+                    memNumGamesTrial++;
+
+                    if(memGame.Time < 60-memBestTimeTrial)
+                    {
+                        memBestTimeTrial = memGame.Time;
+                    }
+
+                    if(memGame.Win)
+                    {
+                        memWinsTrial++;
+                        memTotalTimeTrial += memGame.Time; 
+                        memAverageTimeTrial = ((memTotalTimeTrial / memWinsTrial)).toFixed(2);
+                    }
+                    else
+                    {
+                        memLosesTrial++;
+                    }
+                }
+            }
+            if(memNumGamesNormal == 0)
+            {
+                memBestTimeNormal = 0;
+            }
+
+            // Initialize variables for Blackjack statistics
+            let bkLoses = 0;
+            let bkDraws = 0;
+            let bkWins = 0;
+            let bkNumGames = 0;
+            let bkTotalHandValue = 0;
+            let bkAverageHand = 0;
+            let bkNumBusted = 0;
+            let bkNumBlackjacks = 0; 
+            let bkWonMoney = 0; 
+    
+            // Calculate Blackjack statistics based on game data
+            for(let bkGame of data.Blackjack)
+            {
+                bkNumGames++;
+
+                switch(bkGame.Result)
+                {
+                    case "Lose":
+                        bkLoses++
+                        break;
+
+                    case "Draw":
+                        bkDraws++
+                        break;
+
+                    case "Win":
+                        bkWins++;
+                        break;
+                }
+
+                bkTotalHandValue += bkGame.FinalHand;
+                bkAverageHand = (bkTotalHandValue / bkNumGames).toFixed(2);
+
+                if(21 < bkGame.FinalHand)
+                {
+                    bkNumBusted++;
+                }
+                if(bkGame.Blackjack)
+                {
+                    bkNumBlackjacks++;
+                }
+
+                bkWonMoney += bkGame.WonMoney;
+            }
+            
+            memInfo =  "Modo Normal:"
+            + "<br><br>&emsp;&emsp; Nº Juegos: &emsp;" + memNumGamesNormal
+            + "<br>&emsp;&emsp; Mejor Tiempo: " + convertToMin(memBestTimeNormal)
+            + "<br>&emsp;&emsp;  Tiempo de Media: " + convertToMin(memAverageTimeNormal)
+            + "<br><br><br> Modo contrareloj: "
+            + "<br><br>&emsp;&emsp; Nº Juegos: &emsp;" + memNumGamesTrial
+            + "<br>&emsp;&emsp; Victorias: " + memWinsTrial
+            + "<br>&emsp;&emsp; Derrotas: " + memLosesTrial
+            + "<br>&emsp;&emsp; Mejor Tiempo: " + convertToMin(memBestTimeTrial)
+            + "<br>&emsp;&emsp;  Tiempo de Media: " + convertToMin(memAverageTimeTrial);
+
+            bkInfo =  "Nº Juegos: &emsp;" + bkNumGames
+            + "<br>&emsp;&emsp; Victorias: " + bkWins
+            + "<br>&emsp;&emsp; Empates: " + bkDraws
+            + "<br>&emsp;&emsp; Derrotas: " + bkLoses
+            + "<br>&emsp;&emsp; Nº Busted: " + bkNumBusted
+            + "<br>&emsp;&emsp; Nº Blackjacks: " + bkNumBlackjacks
+            + "<br>&emsp;&emsp; Mano Media: " + bkAverageHand
+            + "<br>&emsp;&emsp; Dinero Ganado: " + bkWonMoney;
+
+            let info = document.createElement("p");
+            info.innerHTML = memInfo;
+            info.style.fontSize = "30px";
+            info.style.left = "70px";
+            info.style.top = "70px";
+            stats.appendChild(info);
+
+            // Changes info corresponding to buton clicked
+            memStatButton.onclick = function()
+            {
+                this.style.backgroundColor = "#705E90";
+                bkStatButton.style.backgroundColor = "#3c324d";
+                info.innerHTML = memInfo;
+            };
+            bkStatButton.onclick = function()
+            {
+                this.style.backgroundColor = "#705E90";
+                memStatButton.style.backgroundColor = "#3c324d";
+                info.innerHTML = bkInfo;
+            };
+        }
+        //#endregion
+
+
+        function convertToMin(secs)
+        {
+            let minutes = Math.floor(secs/60);
+            let seconds = secs - Math.floor(secs/60)*60;
+
+            // Adds a 0 to make it always 2 digits
+            if(minutes < 10)
+            {
+                minutes = "0"+minutes;
+            }
+            if(seconds < 10)
+            {
+                seconds = "0"+seconds;
+            }
+
+            return (minutes + ":" + seconds)
+        }
+        
+        // Makes a deep copy of an array;
+        function copyArray(arrRef)
+        {
+            let finalArr = [];
+            for(let iCont = 0; iCont < arrRef.length; iCont++)
+            {
+                finalArr[iCont] = arrRef[iCont];
+            }
+            return finalArr;
+        }
+        
+        function ResetMemorama()
+        {
+            // removes all cards
+            let cards = document.getElementsByClassName("Card");
+            for (let iCont = cards.length-1; 0 <= iCont; iCont--)
+            {     
+                cards[iCont].parentElement.removeChild(cards[iCont]);
+            }
+
+            let grid = document.getElementsByClassName("Grid");
+            grid[0].parentElement.removeChild(grid[0]);
+
+            let timer = document.getElementsByClassName("Timer");
+            timer[0].parentElement.removeChild(timer[0]);
+
+            let result = document.getElementsByClassName("Result");
+            if(result.length == 1) // can be 0 when time setting change, since the game did not end
+            {
+                result[0].parentElement.removeChild(result[0]);
+            }
+
+            let goBackArrow = document.getElementsByClassName("GoBackArrow");
+            goBackArrow[0].parentElement.removeChild(goBackArrow[0]);
+
+            Memorama();
+        }
+
+        // This function initializes the game of Memory, by selecting a random set of cards and placing them in random positions on the board.
+        function Memorama()
+        {
+            document.body.style.backgroundImage = "url('imagenes/background/backgroundMemorama.jpg')";
+
+            // Initialize game variables
+            finalCards = [];
+            cardSelected = null;  // the currently selected card (null if no card is selected)
+            canClick = true;
+
+            // Define the size of the board
+            hrztlSize = 6;
+            verSize = 4;
+
+            // Selects randomly cards neccessary for the game and removes them from the deck so they dont repeat
+            choosedCards = []
+            let memCurrentDeck = copyArray(deckRef);
+
+            // Choose a random card from the current deck, adds the chosen card to the list of chosen cards and removes them from current deck 
+            for(let iCont = 0; iCont < (hrztlSize*verSize)/2; iCont++)
+            {
+                num = Math.floor(Math.random()*memCurrentDeck.length);
+                choosedCards[iCont] = memCurrentDeck[num];
+                memCurrentDeck.splice(num, 1)
+            }
+
+            goBackArrow = new GoBackArrow(); // Creates a button to go back to the title screen
+            goBackArrow.createArrow(1);
+
+            timer = new Timer(60, timeTrial);
+            timer.createTimer(50, 1500, 150);
+
+            let grid = new MemoramaGrid(); // Grid as an actual object insetead of backgroud to adjust to page changes
+            grid.createGrid(50, 500, 900);
+
+            // Places card at random positions on the board
+            // Once the card has been placed 2 times it removes the card from the deck of the choosed cards until there´s no cards            
+            usedCards = new Array(choosedCards.length).fill(0); // keep track of how many times each card has been placed
+
+            let verInitialPos = 25;
+            let verSeparation = 33;
+            let hrztlInitialPos = 25;
+            let hrztlSeparation = 32;
+            for(let iCont = 0; iCont < verSize; iCont++)
+            {
+                for(let iCont2 = 0; iCont2 < hrztlSize; iCont2++)
+                {
+                    num = Math.floor(Math.random()*choosedCards.length);
+                    finalCards.push(new Card(choosedCards[num].cardNum)); 
+
+                    let cardTop = parseInt(grid.grid.style.top)+verInitialPos + finalCards[finalCards.length-1].hght*iCont + (iCont*verSeparation);
+                    let cardLeft = parseInt(grid.grid.style.left)+hrztlInitialPos + finalCards[finalCards.length-1].wid*iCont2 + (iCont2*hrztlSeparation);
+                    finalCards[finalCards.length-1].createCard(cardTop , cardLeft, true);
+                    finalCards[finalCards.length-1].memrm(finalCards.length-1);
+
+                    // If the card has been used twice, remove it from the list of chosen cards
+                    if(2 <= ++usedCards[num])
+                    {
+                        usedCards.splice(num, 1);
+                        choosedCards.splice(num, 1);
+                    }
+                }
+            }
+        }
+
+        // Draw two inital cards for the dealer and the player
+        function StartGameBlackjack()
+        {
+            ResetValuesBlackjack();
+
+            // Creates a card, and moves it from the ceck to its assigned position, waiting x time for each card
+            dealerValue = DrawCard(dealerHand, dealerValue, blkCurrentDeck, 80, 950, true);
+            dlrScore.createScore(dealerHand[0].card, false); 
+            MoveCard(dealerHand[dealerHand.length-1], 80, 950, .3);
+            
+            setTimeout(function()
+            {
+                if(!wentBack) // Preacaution in case the user goes back to the title screen while doint his action
+                {
+                    dealerValue = DrawCard(dealerHand, dealerValue, blkCurrentDeck, 80, 830, false);
+                    dlrScore.updateScore(dealerValue);
+                    MoveCard(dealerHand[dealerHand.length-1], 80, 830, .3);
+                   
+                    setTimeout(function()
+                    {
+                        if(!wentBack)
+                        {
+                            playerValue[0] = DrawCard(playerHand[0], playerValue[0], blkCurrentDeck, 690, 310, false);
+                            plyScores[0].createScore(playerHand[0][0].card, true)
+                            plyScores[0].updateScore(playerValue[0]);
+                            MoveCard(playerHand[0][playerHand[0].length-1], 690, 310, .5);
+                            
+                            setTimeout(function()
+                            {
+                                if(!wentBack)
+                                {
+                                    playerValue[0] = DrawCard(playerHand[0], playerValue[0], blkCurrentDeck, 640, 345, false);
+                                    plyScores[0].updateScore(playerValue[0]);    
+                                    MoveCard(playerHand[0][playerHand[0].length-1], 640, 345, .5);
+
+                                    //if the player gets a Blackjack insntly end the game
+                                    if(playerValue[0] == 11 && altPlayerValue[0]) // value of an ace and a 10 value card. Meaning Blackjack (21) 
+                                    {
+                                        EndGameBlackjack();
+                                    }
+                                    else
+                                    {
+                                        DeactivateButtons(false);
+                                    }   
+                                }
+                            }, 400);
+                        }
+                    }, 400);
+                }
+            }, 400);
+            
+        }
+        
+        function EndGameBlackjack()
+        {
+            gameEnded = true;
+
+            let reduce = true;
+            let originalWidth = dealerHand[0].wid;
+            let originalLeft = dealerHand[0].left;
+            let flipInterval = setInterval(function()
+            {
+                if(reduce)
+                {
+                    dealerHand[0].card.style.width = dealerHand[0].wid-2 + "px"; 
+                    dealerHand[0].wid -= 2;
+                    dealerHand[0].moveCard(dealerHand[0].top, dealerHand[0].left+1);
+
+                    if(dealerHand[0].wid <= 0)
+                    {
+                        dealerHand[0].card.src="imagenes/cartas/"+dealerHand[0].cardNum+".png";
+                        reduce = false;
+                    }
+                }
+                else
+                {
+                    dealerHand[0].card.style.width = dealerHand[0].wid+2 + "px"; 
+                    dealerHand[0].wid += 2;
+                    dealerHand[0].moveCard(dealerHand[0].top, dealerHand[0].left-1);
+
+                    if(originalWidth <= dealerHand[0].wid)
+                    {
+                        dealerHand[0].card.style.width = originalWidth + "px";
+                        dealerHand[0].moveCard(dealerHand[0].top, originalLeft);
+                        clearInterval(flipInterval);
+
+                        DeactivateButtons(true);
+                        
+                        CalculateWonMoney();    
+                        ResetBet();               
+                    }
+                }
+            }, 5);
+        }
+
+        // Define the main function for the Blackjack game
+        function Blackjack()
+        {
+            document.body.style.backgroundImage = "url('imagenes/background/backgroundBlackjack.jpg')";
+
+            let goBackArrow = new GoBackArrow();
+            goBackArrow.createArrow(2);
+
+            // Create 5 card on the page to simulate a deck
+            let divDeck = document.createElement("div");
+            for(let iCont = 0; iCont < 5; iCont++)
+            {
+                let card = document.createElement("img");
+                card.src = "imagenes/cartas/naipe.jpg";
+                card.style.width = "100px";
+                card.style.height = "140px";
+                card.style.left = 1500+2*iCont+"px";
+                card.style.top = 50+1*iCont+"px";
+                card.style.borderRadius = "10px";
+                card.classList.add("PropDeck");
+
+                divDeck.appendChild(card);
+            }
+            document.body.appendChild(divDeck);
+
+            // Create 4 placeholders for the player hands
+            let divFrames = document.createElement("div");
+            for(let iCont = 0; iCont < 4; iCont++)
+            {
+                let frame = document.createElement("img");
+                frame.src = "imagenes/cardFrames/cardFrame.png";
+                frame.style.width = "135px";
+                frame.style.left = 300+225*iCont+"px";
+                frame.style.top = 675+"px";
+                frame.classList.add("CardFrame");
+
+                divFrames.appendChild(frame);
+            }
+            document.body.appendChild(divFrames);
+
+            // Create buttons for the player to interact with
+            let hit = new Button(false);
+            hit.createButton(740, 1445, "HIT");
+            let stand = new Button(false);
+            stand.createButton(740, 1570, "STAND");
+            let split = new Button(false);
+            split.createButton(765, 1445, "SPLIT");
+            let doubleDown = new Button(false);
+            doubleDown.createButton(765, 1570, "DOUBLE DOWN");
+            let surrender = new Button(false);
+            surrender.createButton(790, 1445, "SURRENDER");
+            let insurance = new Button(false);
+            insurance.createButton(790, 1570, "INSURANCE");
+            
+            // Store all buttons in an array for easy deactivation later
+            buttons = [hit, stand, split, doubleDown, surrender, insurance];
+
+            // Create a bet placeholder on the page
+            bet = new Bet(100);
+            bet.createBet(730, 1250, 150, 90);
+
+            plyBets = [];
+            
+            // Initialize game variables
+            blkCurrentDeck = copyArray(deckRef);
+
+            dealerHand = [];
+            altDealerValue = false; //for ace hands
+            dealerValue = 0;
+            dlrScore = new Score(false);
+
+            playerHand = [[]];
+            altPlayerValue = [false]; //for ace hands
+            playerValue = [0];
+            plyScores = [new Score(true)];
+            curPlyHnd = 0;  //CurrentPlayerHand
+
+            bInsurance = false;
+
+            dealerBusted = false;
+            playerBusted = [false];
+            playerStanded = [false];
+            playerSurrended = [false];
+
+            gameEnded = false;
+            wentBack = false;
+            
+            // Define the behavior of the buttons
+            hit.button.onclick = function()
+            {
+                // Draw a new card and add it to the player's hand and check if the player's hand exceeds 21.
+                playerValue[curPlyHnd] = DrawCard(playerHand[curPlyHnd], playerValue[curPlyHnd], blkCurrentDeck, playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].top-50, 
+                                            playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].left+30, false); 
+                MoveCard(playerHand[curPlyHnd][playerHand[curPlyHnd].length-1], playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].top, playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].left, .5)
+                                            
+                plyScores[curPlyHnd].updateScore(playerValue[curPlyHnd]);
+                CheckHand(playerHand[curPlyHnd], playerValue[curPlyHnd], true);
+
+                // Advance hands until finds a non busted or standed hand or reach the end
+                curPlyHnd = NextPlayableHand(++curPlyHnd); 
+
+                if(curPlyHnd == null)
+                {
+                    curPlyHnd = NextPlayableHand(0); 
+
+                    // Deactivate the player's buttons.
+                    DeactivateButtons(true);
+
+                    // If the player has not busted or surrended in at least one hand, proceed with the dealer's turn.
+                    if(playerBusted.includes(false) && playerSurrended.includes(false))
+                    {
+                        // Wait one second, then proceed with the dealer's turn.
+                        setTimeout(function()
+                        {                   
+                            let dlrHandSize = dealerHand.length;
+                            //if the dealer has received a card. Activate animation to move it from deck to its position
+                            if(dlrHandSize != dealerHand.length)
+                            {
+                                MoveCard(dealerHand[dealerHand.length-1], dealerHand[dealerHand.length-1].top, dealerHand[dealerHand.length-1].left, .3)
+                            }
+
+                            dealerValue = DealersTurn(dealerHand, dealerValue, blkCurrentDeck);
+                            dlrScore.updateScore(dealerValue);
+                            CheckHand(dealerHand, dealerValue, false);
+
+                            // If the dealer has not busted, reactivate the player's buttons.
+                            if(!dealerBusted && curPlyHnd != null)
+                            {
+                                DeactivateButtons(false);
+                            }
+                            else
+                            {
+                                EndGameBlackjack();
+                            }
+                        }, 1000);                                    
+                    }
+                    else
+                    {
+                        EndGameBlackjack();
+                    } 
+                }
+            }
+
+            stand.button.onclick = function()
+            {
+                playerStanded[curPlyHnd] = true;
+                
+                // Advance hands until finds a non busted hands or reach the end
+                curPlyHnd = NextPlayableHand(++curPlyHnd); 
+
+                if(curPlyHnd == null)
+                {
+                    curPlyHnd = NextPlayableHand(0);
+
+                    // Deactivate the player's buttons.
+                    DeactivateButtons(true);
+
+                    // Define an interval that runs the dealer's turn.
+                    let standInterval = setInterval(function()
+                    {
+                        let dlrHandSize = dealerHand.length;
+                        
+                        // If the dealer's hand exceeds 16, end the interval and check the hand values.
+                        dealerValue = DealersTurn(dealerHand, dealerValue, blkCurrentDeck);
+
+                        //if the dealer has received a card. Activate animation to move it from deck to its position
+                        if(dlrHandSize != dealerHand.length)
+                        {
+                            MoveCard(dealerHand[dealerHand.length-1], dealerHand[dealerHand.length-1].top, dealerHand[dealerHand.length-1].left, .3)
+                        }
+
+                        dlrScore.updateScore(dealerValue);
+                        if(16 < dealerValue || (altDealerValue && 16 < dealerValue+10 && dealerValue+10 <= 21))
+                        {
+                            clearInterval(standInterval);
+                            CheckHand(dealerHand, dealerValue, false); 
+                        }
+                        // If the player still have hands left to play and the dealer is not busted, go back to players´s turn
+                        if(!dealerBusted && curPlyHnd != null || wentBack) //wentBack if the user goes back to the title screen
+                        {
+                            DeactivateButtons(false);
+                            clearInterval(standInterval);
+                        }
+
+                        // If neihter the dealer nor the player can do anything more or the dealer bust end the game  (checks normal and altValue, in case of an ace)
+                        if(((16 < dealerValue || (altDealerValue && 16 < dealerValue+10 && dealerValue+10 <= 21)) && curPlyHnd == null) || dealerBusted)
+                        {
+                            EndGameBlackjack();
+                        }
+                    }, 1000); 
+                }
+            }
+
+            split.button.onclick = function()
+            {
+                // Add a new empty array to represent the player's new hand.
+                playerHand.push([]);
+                let newHandPosition = playerHand.length-1;
+
+                // Move last card of current hand onto the next one
+                playerHand[curPlyHnd][1].moveCard(playerHand[curPlyHnd][0].top, playerHand[0][0].left + 225*(newHandPosition));
+
+                // Change the array of the card
+                playerHand[newHandPosition].push(playerHand[curPlyHnd][1]);
+                playerHand[curPlyHnd].pop();
+
+                // Update original hand score
+                plyScores[curPlyHnd].updateScore(playerValue-playerHand[newHandPosition][0].cardValue);
+
+                // Create and update new hand score
+                playerValue[curPlyHnd] -= playerHand[newHandPosition][0].cardValue;
+
+                // Creates a new Score interface for tyhe new hand
+                plyScores.push(new Score(true));
+                playerValue.push(playerHand[newHandPosition][0].cardValue);
+                plyScores[newHandPosition].createScore(playerHand[newHandPosition][0].card, true)
+                plyScores[newHandPosition].updateScore(playerValue[newHandPosition]);
+
+                // Draw card to both of the old and the new hand so they each have 2 cards
+                playerValue[curPlyHnd] = DrawCard(playerHand[curPlyHnd], playerValue[curPlyHnd], blkCurrentDeck, playerHand[curPlyHnd][0].top-50, playerHand[curPlyHnd][0].left+30, false);
+                plyScores[curPlyHnd].updateScore(playerValue[curPlyHnd]);
+                MoveCard(playerHand[curPlyHnd][playerHand[curPlyHnd].length-1], playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].top, playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].left, .5)
+
+                setTimeout(function()
+                {
+                    playerValue[newHandPosition] = DrawCard(playerHand[newHandPosition], playerValue[newHandPosition], blkCurrentDeck, playerHand[newHandPosition][0].top-50, playerHand[newHandPosition][0].left+30, false);
+                    plyScores[newHandPosition].updateScore(playerValue[newHandPosition]);
+                    MoveCard(playerHand[newHandPosition][playerHand[newHandPosition].length-1], playerHand[newHandPosition][playerHand[newHandPosition].length-1].top, playerHand[newHandPosition][playerHand[newHandPosition].length-1].left, .5)
+                }, 400)
+
+                // Adds new hand to all variables that needs it
+                playerBusted.push(false);
+                playerStanded.push(false);
+                playerSurrended.push(false);
+                altPlayerValue.push(false);
+                plyBets.push(plyBets[plyBets.length-1]);
+
+                bet.betMoney(plyBets[plyBets.length-1], false);
+
+                DeactivateButtons(false);
+            }
+
+            doubleDown.button.onclick = function()
+            {
+                // Double the player's bet and draw a new card.
+                bet.betMoney(bet.currentBet, true);           
+                plyScores[curPlyHnd].updateBet(curPlyHnd, bet.currentBet);
+
+                playerValue[curPlyHnd] = DrawCard(playerHand[curPlyHnd], playerValue[curPlyHnd], blkCurrentDeck, playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].top-50, 
+                                            playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].left+30, false); 
+                plyScores[curPlyHnd].updateScore(playerValue[curPlyHnd]);
+                MoveCard(playerHand[curPlyHnd][playerHand[curPlyHnd].length-1], playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].top, playerHand[curPlyHnd][playerHand[curPlyHnd].length-1].left, .5)
+
+                // Check if the player's hand exceeds 21.
+                CheckHand(playerHand[curPlyHnd], playerValue[curPlyHnd], true);               
+
+                if(!playerBusted[curPlyHnd])
+                {
+                    // Activate the "stand" button.
+                    stand.button.click();
+                }
+                else
+                {
+                    // Check if there are still hand to play, if not ends the game
+                    curPlyHnd = NextPlayableHand(++curPlyHnd);
+                    if(curPlyHnd == null)
+                    { 
+                        curPlyHnd = NextPlayableHand(0);
+                        if(curPlyHnd == null)
+                        { 
+                            DeactivateButtons(true);
+                            EndGameBlackjack();
+                        }
+                    }
+                }
+            }
+
+            surrender.button.onclick = function()
+            {        
+                playerSurrended[curPlyHnd] = true;   
+
+                // Check if there are still hand to play, if not ends the game
+                curPlyHnd = NextPlayableHand(++curPlyHnd);
+                if(curPlyHnd == null)
+                { 
+                    curPlyHnd = NextPlayableHand(0);
+                    if(curPlyHnd == null)
+                    { 
+                        DeactivateButtons(true);
+                        EndGameBlackjack();
+                    }
+                }
+            }
+        
+            insurance.button.onclick = function()
+            {
+                bet.money -= Math.ceil(bet.currentBet/2);
+                bet.updateUI();
+                bInsurance = true;
+                DeactivateButtons(false);
+            }
+        }
+
+        // Resets values of the game for replaying
+        function ResetValuesBlackjack()
+        {
+            blkCurrentDeck = copyArray(deckRef);
+
+            //remove old cards from DOM
+            let cards = document.getElementsByClassName("Card");
+            for (let iCont = cards.length-1; 0 <= iCont; iCont--)
+            {     
+                cards[iCont].parentElement.removeChild(cards[iCont]);
+            }
+            
+            dealerHand = [];
+            altDealerValue = false;
+            dealerValue = 0;
+
+            playerHand = [[]];
+            altPlayerValue = [false];
+            playerValue = [0];
+
+            gameEnded = false;
+            wentBack = false; 
+
+            //remove scores from DOM
+            let scores = document.getElementsByClassName("Score");
+            for (let iCont = scores.length-1; 0 <= iCont; iCont--)
+            {
+                scores[0].parentElement.removeChild(scores[0]);
+            }
+            plyScores = [new Score(true)];
+            dlrScore = new Score(false);
+
+            //remove busted from DOM
+            let busted = document.getElementsByClassName("Busted");
+            for (let iCont = busted.length-1; 0 <= iCont; iCont--)
+            {
+                busted[0].parentElement.removeChild(busted[0]);
+            }
+
+            //remove results from DOM
+            let results = document.getElementsByClassName("Result");
+            for (let iCont = results.length-1; 0 <= iCont; iCont--)
+            {
+                results[0].parentElement.removeChild(results[0]);
+            }
+            
+            bInsurance = false;
+
+            dealerBusted = false;
+            playerBusted = [false];
+            playerStanded = [false];
+            playerSurrended = [false];
+
+            curPlyHnd = NextPlayableHand(0);
+        }
+
+        // Draws a card from the deck and adds it to a hand, updating the hand's total value.
+        function DrawCard(hand, value, currentDeck, top, left, hidden)
+        {
+            sfx.playAudio(0);
+
+            // Select random card
+            let drawCardNum = Math.floor(Math.random()*currentDeck.length);
+
+            // Put the card on the hand and removee it from the deck
+            hand.push(currentDeck[drawCardNum]);
+
+            let newCardValue = currentDeck[drawCardNum].cardValue;
+            value += newCardValue;
+            currentDeck.splice(drawCardNum, 1);
+            hand[hand.length-1].createCard(top, left, hidden);
+            
+            //if the drawn card is an ace and the hand doesnt bust when its value change to 11, then add alternative value to the hand
+            if(newCardValue == 1)
+            {
+                //identify if the ace is on the dealer or the player hand
+                let isInDealer = false;
+                if(hand == dealerHand)
+                {
+                    isInDealer = true;
+                }
+                
+                if((value + 10) <= 21)
+                {
+                    if(isInDealer)
+                    {
+                        altDealerValue = true;
+                    }
+                    else
+                    {
+                        altPlayerValue[curPlyHnd] = true;
+                    }
+                }
+            }
+            
+            return value;
+        }
+
+        movingCards = 0;
+        // Progressively changes card position from the deck to its assigned posiiton
+        function MoveCard(card, finalTop, finalLeft, time)
+        {
+            movingCards++;
+            // v = (Xf-Xo)/t
+            let initialTop = 50;
+            let initialLeft = 1500;
+            let speedTop = (finalTop - initialTop) / time/60;
+            let speedLeft = (finalLeft - initialLeft) / time/60;
+
+            card.moveCard(initialTop, initialLeft);     
+            let moveInterval = setInterval(function()
+            {           
+                card.moveCard(card.top + speedTop, card.left + speedLeft);
+                
+                // can only move downwards or this condition wont make it stop
+                if(card.top > finalTop)
+                {
+                    movingCards--;
+                    card.moveCard(finalTop, finalLeft);  
+                    clearInterval(moveInterval);
+                }
+            }, 1000/60);
+        }
+
+        // Check if the player or the dealer has busted
+        function CheckHand(hand, value, player)
+        {
+            if(21 < value)
+            {
+                new Busted().createBusted(hand[0].card.style.left, hand[0].card.style.top);
+
+                if(player)
+                {
+                    playerBusted[curPlyHnd] = true;
+                }
+                else
+                {
+                    dealerBusted = true;
+                }
+            }
+        }
+
+        // Activate or deactivate the buttons on the page
+        function DeactivateButtons(disable)
+        {
+            for (let iCont = 0; iCont < buttons.length; iCont++)
+            {
+                buttons[iCont].button.disabled = true;
+            }
+
+            if(!disable)
+            {
+                if(curPlyHnd != null)
+                {
+                    if(movingCards != 0) // Dont allow any action while cards are moving to avoid bugs. If this function has been called constantly check if its possible to reactivate the buttons
+                    {
+                        setTimeout(function(){DeactivateButtons(false)}, 10);
+                    }
+                    else
+                    {
+                        if(2 <= playerHand[curPlyHnd].length)
+                        {
+                            //hit: Always avaliable
+                            buttons[0].button.disabled = false;
+                            //stand: Always avaliable
+                            buttons[1].button.disabled = false;   
+                        }        
+
+                        if(playerHand[curPlyHnd].length == 2)
+                        {
+                            if(bet.currentBet <= bet.money)
+                            {
+                                //split: Only available with starting hand and same value cards. Only allowed 4 times
+                                if(playerHand[curPlyHnd][0].cardValue == playerHand[curPlyHnd][1].cardValue && playerHand.length < 4)
+                                {
+                                    buttons[2].button.disabled = false;
+                                }
+
+                                //doubleDown: Only available with starting hand
+                                buttons[3].button.disabled = false;
+                            }
+
+                            //surrender: Only available with starting hand
+                            buttons[4].button.disabled = false;
+
+                            if(Math.ceil(bet.currentBet/2) <= bet.money)
+                            {
+                                //insurance: Only available at the start of the game and the dealer not hidden card is an ace
+                                if(dealerHand[1].cardValue == 1 && playerHand.length == 1 && !bInsurance)
+                                {
+                                    buttons[5].button.disabled = false;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Perform the dealer's turn
+        function DealersTurn(dealerHand, dealerValue, currentDeck)
+        {
+            if(!wentBack) // Preacaution in case the user goes back to the title screen while doint his action
+            {
+                //if value <= 16  AND (there is no altValue OR  (if there is an altValue and if its value its lower than 16 hit, if AltValue is busted then only look at the original hand))    
+                if(dealerValue <= 16 && (!altDealerValue || (altDealerValue && (dealerValue+10 <= 16 || 21 < dealerValue+10)))) //Second condition is in case of a soft hand, whicht happens when one of the cards is an ace
+                {
+                    // Draw a card for the dealer and return the new dealer value
+                    return DrawCard(dealerHand, dealerValue, currentDeck, dealerHand[dealerHand.length-1].top, dealerHand[dealerHand.length-1].left-120, false);
+                }
+                else
+                {
+                    // The dealer stands, return the current dealer value
+                    return dealerValue;
+                }
+            }
+        }
+
+        function NextPlayableHand(curPlyHnd)
+        {
+            // Search for next hand that has not busted, standed or durrended
+            while(curPlyHnd < playerHand.length && (playerBusted[curPlyHnd] || playerStanded[curPlyHnd] ||  playerSurrended[curPlyHnd]))
+            {
+                curPlyHnd++;           
+            }
+            
+            if(playerHand.length <= curPlyHnd)
+            {
+                return null;
+            }
+            else
+            {
+                //change hand visualizer and play next
+                let cardFrames = document.getElementsByClassName("CardFrame");
+                for(let iCont = cardFrames.length-1; 0 <= iCont; iCont--)
+                {
+                    if(playerBusted[iCont] || playerStanded[iCont] || playerSurrended[iCont])
+                    {
+                        cardFrames[iCont].src = "imagenes/cardFrames/endedCardFrame.png";
+                    }
+                    else
+                    {
+                        cardFrames[iCont].src = "imagenes/cardFrames/CardFrame.png";
+                    }
+                }
+                cardFrames[curPlyHnd].src = "imagenes/cardFrames/slctdCardFrame.png";
+
+                DeactivateButtons(false);
+                return curPlyHnd;
+            }
+        }
+
+        function ResetBet()
+        {
+            dlrScore.updateScore(dealerValue); // adds the value of the hidden card to the score
+            
+            bet.bet.getElementsByTagName("input")[0] = 0; // bet of the player 
+            bet.bet.getElementsByTagName("input")[0].disabled = false;; // bet of the player 
+            bet.bet.getElementsByTagName("input")[1].value = "¿Jugar de nuevo?"; // button for starting game
+            bet.bet.getElementsByTagName("input")[1].disabled = false;
+
+            let inputs = bet.bet.getElementsByTagName("input");
+            inputs[0].max = bet.money;
+            inputs[0].value = 0;
+            bet.currentBet = 0;
+            plyBets = [];
+        }
+
+        function CalculateWonMoney()
+        {
+            if(!wentBack) // If the user goes back to the title screen after the last card has been created, dont enter here
+            {
+                // Calculates the won money of each hand and adds a result for each hand
+                for(let iCont = 0; iCont < plyBets.length; iCont++)
+                {
+                    let wonMoney = 0;
+
+                    let dlrFinalValue = dealerValue;
+                    let plyFinalValue = playerValue[iCont];
+
+                    if(altDealerValue && dealerValue+10 <= 21)
+                    {
+                        dlrFinalValue = dealerValue+10;
+                    }
+                    if(altPlayerValue[iCont] && playerValue[iCont]+10 <= 21)
+                    {
+                        plyFinalValue = playerValue[iCont]+10;
+                    }
+
+                    let result = new BlajackGameResults();
+                    if(playerSurrended[iCont])
+                    {
+                        //surrender
+                        wonMoney += Math.floor(plyBets[iCont]/2);
+                        result.createBlkGameResults(playerHand[iCont][0].top+60, playerHand[iCont][0].left-50, 240, 0)
+
+                        data.Blackjack.push({"Result":"Lose","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": -Math.floor(plyBets[iCont]/2)});
+                    }
+                    else
+                    {
+                        if(dealerBusted && !playerBusted[iCont] && !playerSurrended[iCont])
+                        {
+                            //win
+                            wonMoney += 2*plyBets[iCont];
+                            result.createBlkGameResults(playerHand[iCont][0].top+60, playerHand[iCont][0].left-50, 240, 2)
+
+                            data.Blackjack.push({"Result":"Win","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": wonMoney});
+                        }
+                        else
+                        {
+                            if(playerBusted[iCont])
+                            {
+                                //lose
+                                result.createBlkGameResults(playerHand[iCont][0].top+60, playerHand[iCont][0].left-50, 240, 0)
+
+                                //dealer blackjack -> check for insurance
+                                if(bInsurance && dealerValue == 11 && dealerHand.length == 2)
+                                {
+                                    wonMoney += plyBets[iCont];
+
+                                    data.Blackjack.push({"Result":"Lose","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": -plyBets[iCont]/2});
+                                }
+                                else
+                                {
+                                    data.Blackjack.push({"Result":"Lose","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": -plyBets[iCont]});
+                                }
+                            }
+                            else
+                            {
+                                // order of this sequence is important: draw invalidates a blackjack, a blackjack invalidates normal win, win invalidates lose
+                                if(plyFinalValue == dlrFinalValue)
+                                {
+                                    //draw
+                                    result.createBlkGameResults(playerHand[iCont][0].top+60, playerHand[iCont][0].left-50, 240, 1)
+                                    wonMoney += plyBets[iCont]; 
+
+                                    data.Blackjack.push({"Result":"Draw","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": 0});
+                                }
+                                else if(plyFinalValue > dlrFinalValue && (altPlayerValue[iCont] && playerValue[iCont] == 11 && playerHand[iCont].length == 2))
+                                {
+                                    //blackjack
+                                    sfx.playAudio(5);
+                                    result.createBlkGameResults(400, 700, 500, 3)
+                                    wonMoney += Math.floor(plyBets[iCont]*2.5); 
+
+                                    data.Blackjack.push({"Result":"Win","FinalHand":plyFinalValue, "Blackjack": true, "WonMoney": wonMoney});
+                                }
+                                else if(plyFinalValue > dlrFinalValue)
+                                {
+                                    //win
+                                    result.createBlkGameResults(playerHand[iCont][0].top+60, playerHand[iCont][0].left-50, 240, 2)
+                                    wonMoney += 2*plyBets[iCont];
+
+                                    data.Blackjack.push({"Result":"Win","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": wonMoney});
+                                }
+                                else
+                                {
+                                    //lose
+                                    result.createBlkGameResults(playerHand[iCont][0].top+60, playerHand[iCont][0].left-50, 240, 0)
+
+                                    //dealer blackjack -> check for insurance
+                                    if(bInsurance && dealerValue == 11 && dealerHand.length == 2)
+                                    {
+                                        wonMoney += plyBets[iCont];
+
+                                        data.Blackjack.push({"Result":"Lose","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": -plyBets[iCont]/2});
+                                    }
+                                    else
+                                    {
+                                        data.Blackjack.push({"Result":"Lose","FinalHand":plyFinalValue, "Blackjack": false, "WonMoney": -plyBets[iCont]});
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    bet.money = bet.money + wonMoney;
+                    bet.updateUI();
+                }
+            }
+        }
+
+
+        window.onload = function()
+        {
+            data = {"Memorama":[],"Blackjack":[]};
+
+            timeTrial = false;
+
+            let music = new Audio(true);
+            music.createAudio(20, 1700, 75);
+
+            sfx = new Audio(false)
+            sfx.createAudio(20, 1800, 75);
+
+            // Create an array to represent a deck of cards
+            deckRef = [];
+            numCards = 52;
+            for(let iCont = 0; iCont < numCards; iCont++)
+            {
+                deckRef[iCont] = new Card(iCont);
+            }
+
+            let imgSelector = [];
+            imgSelector.push("imagenes/icons/memoramaIcon.png");
+            imgSelector.push("imagenes/icons/blackjackIcon.png");
+            imgSelector.push("imagenes/icons/statsIcon.png");   
+            
+            gameSelector = new SelectGame(25, 120, 200);   // rotationSpeed, verSize, hrztlSize
+            gameSelector.createSelection(450, 885, 150, [150, 60, 180, 750], 100, imgSelector);   //top, left, size, [wid, hght, separation, fadeSpeed](playButton), arrowSize, srcs
+        }
+    </script>
+
+    <style>
+        *
+        {
+            user-select: none;
+            position: absolute;
+            float: left;
+            margin: 0px;
+            padding: 0px;
+        }
+        html, body
+        {
+            height: 100%;
+            width: 100%;
+        }
+          
+        body
+        {
+            background-image: url('imagenes/background/background.jpg');
+            background-size: 100% 100%;
+            background-attachment: fixed;
+        }
+
+        #b2
+        {
+            left: 100px;
+        }
+
+        p, label
+        {
+            color: white;
+            font-size: 20px;
+        }
+    </style>
+</head>          
+</html>
